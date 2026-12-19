@@ -1,0 +1,147 @@
+name: nexusrag
+
+# Shared backend/worker environment. All values can be overridden in `.env`.
+x-backend-env: &backend-env
+  APP_NAME: NexusRAG
+  ENVIRONMENT: ${ENVIRONMENT:-production}
+  DEBUG: "false"
+  SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env (generate a long random string)}
+  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+  DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-nexusrag}:${POSTGRES_PASSWORD:-nexusrag}@postgres:5432/${POSTGRES_DB:-nexusrag}
+  DB_POOL_SIZE: "5"
+  DB_MAX_OVERFLOW: "10"
+  AUTO_CREATE_TABLES: "false"
+  REDIS_ENABLED: "true"
+  REDIS_URL: redis://redis:6379/0
+  CACHE_TTL_SECONDS: "30"
+  RATE_LIMIT_ENABLED: "true"
+  RATE_LIMIT_REQUESTS: "180"
+  RATE_LIMIT_WINDOW_SECONDS: "60"
+  STORAGE_DIR: /app/data/uploads
+  CHROMA_PERSIST_DIR: /app/data/chroma
+  MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-25}
+  ALLOWED_EXTENSIONS: pdf,docx,pptx,csv,txt,md
+  EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
+  EMBEDDING_DEVICE: ${EMBEDDING_DEVICE:-cpu}
+  EMBEDDING_BATCH_SIZE: "32"
+  RETRIEVAL_TOP_K: "6"
+  SIMILARITY_THRESHOLD: "0.25"
+  RERANK_ENABLED: ${RERANK_ENABLED:-false}
+  RERANK_MODEL: ${RERANK_MODEL:-cross-encoder/ms-marco-MiniLM-L-6-v2}
+  LLM_PROVIDER: groq
+  GROQ_API_KEY: ${GROQ_API_KEY:-}
+  GROQ_MODEL: ${GROQ_MODEL:-llama-3.3-70b-versatile}
+  JUDGE_MODEL: ${JUDGE_MODEL:-}
+  CELERY_ENABLED: "true"
+  CELERY_BROKER_URL: redis://redis:6379/1
+  CELERY_RESULT_BACKEND: redis://redis:6379/2
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  COOKIE_SAMESITE: ${COOKIE_SAMESITE:-lax}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+x-backend-volumes: &backend-volumes
+  - uploads_data:/app/data/uploads
+  - chroma_data:/app/data/chroma
+  - hf_cache:/home/nexusrag/.cache/huggingface
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nexusrag}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nexusrag}
+      POSTGRES_DB: ${POSTGRES_DB:-nexusrag}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nexusrag} -d ${POSTGRES_DB:-nexusrag}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - nexusrag
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks:
+      - nexusrag
+
+  backend:
+    build:
+      context: ./backend
+    image: nexusrag-backend:latest
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+    volumes: *backend-volumes
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
+    networks:
+      - nexusrag
+
+  worker:
+    build:
+      context: ./backend
+    image: nexusrag-backend:latest
+    restart: unless-stopped
+    command: ["celery", "-A", "app.workers.celery_app.celery_app", "worker", "--loglevel=info", "--concurrency=2"]
+    environment:
+      <<: *backend-env
+    volumes: *backend-volumes
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    networks:
+      - nexusrag
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Baked into the browser bundle at build time; must be reachable from the user's browser.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    image: nexusrag-frontend:latest
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - nexusrag
+
+volumes:
+  postgres_data:
+  redis_data:
+  uploads_data:
+  chroma_data:
+  hf_cache:
+
+networks:
+  nexusrag:
+    driver: bridge

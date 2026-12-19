@@ -40,7 +40,7 @@ The Next.js frontend runs on Vercel. The FastAPI backend runs as a Docker web se
 - The free Render service sleeps after 15 minutes without traffic. The first request after sleep can take 30–60 seconds.
 - The free backend has no persistent disk. SQLite data, uploaded files, and vector indexes reset when the container restarts or redeploys.
 - Chat, streaming answers, and LLM-judge evaluation need `GROQ_API_KEY` in the Render environment. The live backend has no key yet, so those routes return a clear `503 llm_not_configured` error.
-- The first ingestion or search downloads the embedding model. This can be slow on the free instance.
+- The live backend sets `EMBEDDING_PROVIDER=fastembed` (ONNX) to fit the 512 MB free instance. The first ingestion or search downloads the embedding model, so it can be slow on the first request. Local development uses Sentence Transformers by default.
 
 ---
 
@@ -303,6 +303,7 @@ Copy `.env.example` and adjust as needed. Backend settings are loaded from the r
 | `CHROMA_PERSIST_DIR` | `./data/chroma` | ChromaDB persistent directory. |
 | `MAX_UPLOAD_SIZE_MB` | `25` | Per-file upload limit. |
 | `ALLOWED_EXTENSIONS` | `pdf,docx,pptx,csv,txt,md` | Allowed upload extensions. |
+| `EMBEDDING_PROVIDER` | `sentence_transformers` | Embedding backend: `sentence_transformers` (PyTorch) or `fastembed` (ONNX, lower memory use). |
 | `EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` | Sentence Transformers embedding model. |
 | `EMBEDDING_DEVICE` | `cpu` | Torch device for embeddings (`cpu`, `cuda`, …). |
 | `RETRIEVAL_TOP_K` | `6` | Default number of retrieved passages. |

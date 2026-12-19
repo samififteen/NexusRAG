@@ -6,6 +6,7 @@
 
 ## Table of contents
 
+- [Live demo](#live-demo)
 - [Features](#features)
 - [Architecture](#architecture)
 - [Tech stack](#tech-stack)
@@ -22,6 +23,24 @@
 - [Deployment notes](#deployment-notes)
 - [Screenshots](#screenshots)
 - [Known limitations and future improvements](#known-limitations-and-future-improvements)
+
+---
+
+## Live demo
+
+| Service | URL |
+| --- | --- |
+| Web app (Vercel) | <https://nexusrag-three.vercel.app> |
+| API (Render) | <https://nexusrag-backend-m1le.onrender.com> |
+| API documentation | <https://nexusrag-backend-m1le.onrender.com/docs> |
+| Health check | <https://nexusrag-backend-m1le.onrender.com/health> |
+
+The Next.js frontend runs on Vercel. The FastAPI backend runs as a Docker web service on the Render free plan. Keep these limits in mind when you try the live demo:
+
+- The free Render service sleeps after 15 minutes without traffic. The first request after sleep can take 30–60 seconds.
+- The free backend has no persistent disk. SQLite data, uploaded files, and vector indexes reset when the container restarts or redeploys.
+- Chat, streaming answers, and LLM-judge evaluation need `GROQ_API_KEY` in the Render environment. The live backend has no key yet, so those routes return a clear `503 llm_not_configured` error.
+- The first ingestion or search downloads the embedding model. This can be slow on the free instance.
 
 ---
 

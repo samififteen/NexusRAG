@@ -61,6 +61,7 @@ class Settings(BaseSettings):
     CHUNK_OVERLAP_WORDS: int = 35
 
     # Embeddings and vector store
+    EMBEDDING_PROVIDER: str = "sentence_transformers"
     EMBEDDING_MODEL: str = "BAAI/bge-small-en-v1.5"
     EMBEDDING_DEVICE: str = "cpu"
     EMBEDDING_BATCH_SIZE: int = 32

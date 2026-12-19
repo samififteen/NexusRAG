@@ -72,10 +72,61 @@ class SentenceTransformerEmbeddings(EmbeddingProvider):
         return result
 
 
+class FastEmbedEmbeddings(EmbeddingProvider):
+    """Lightweight ONNX embeddings for hosts with limited memory (no PyTorch)."""
+
+    def __init__(self, model_name: str, batch_size: int = 32):
+        self.model_name = model_name
+        self.batch_size = max(1, batch_size)
+        self._model = None
+        self._lock = threading.Lock()
+
+    def _load(self):
+        if self._model is not None:
+            return self._model
+        with self._lock:
+            if self._model is not None:
+                return self._model
+            try:
+                from fastembed import TextEmbedding
+
+                logger.info("embedding_model_loading", extra={"model": self.model_name, "provider": "fastembed"})
+                self._model = TextEmbedding(model_name=self.model_name)
+                logger.info("embedding_model_loaded", extra={"model": self.model_name})
+            except Exception as exc:
+                raise EmbeddingError(
+                    f"Could not load fastembed model '{self.model_name}'. "
+                    "Check that fastembed is installed and Hugging Face is reachable. "
+                    f"Details: {exc}"
+                ) from exc
+        return self._model
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        if not texts:
+            return []
+        model = self._load()
+        try:
+            vectors = list(model.embed(texts, batch_size=self.batch_size))
+        except Exception as exc:
+            raise EmbeddingError(f"Embedding generation failed: {exc}") from exc
+        result: list[list[float]] = []
+        for vector in vectors:
+            values = vector.tolist() if hasattr(vector, "tolist") else [float(value) for value in vector]
+            norm = sum(value * value for value in values) ** 0.5
+            if norm > 0:
+                values = [value / norm for value in values]
+            result.append(values)
+        if len(result) != len(texts):
+            raise EmbeddingError("Embedding model returned an unexpected number of vectors.")
+        return result
+
+
 @lru_cache
 def _build_embedder(
-    model_name: str, device: str, batch_size: int
-) -> SentenceTransformerEmbeddings:
+    provider: str, model_name: str, device: str, batch_size: int
+) -> EmbeddingProvider:
+    if provider.strip().lower() == "fastembed":
+        return FastEmbedEmbeddings(model_name=model_name, batch_size=batch_size)
     return SentenceTransformerEmbeddings(model_name=model_name, device=device, batch_size=batch_size)
 
 
@@ -87,7 +138,12 @@ def get_embedder(settings: Settings | None = None) -> EmbeddingProvider:
     if _test_embedder is not None:
         return _test_embedder
     settings = settings or get_settings()
-    return _build_embedder(settings.EMBEDDING_MODEL, settings.EMBEDDING_DEVICE, settings.EMBEDDING_BATCH_SIZE)
+    return _build_embedder(
+        settings.EMBEDDING_PROVIDER,
+        settings.EMBEDDING_MODEL,
+        settings.EMBEDDING_DEVICE,
+        settings.EMBEDDING_BATCH_SIZE,
+    )
 
 
 def set_embedder_for_tests(embedder: EmbeddingProvider | None) -> None:

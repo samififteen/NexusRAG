@@ -37,6 +37,7 @@ from app.services.generation.rag import (
     RAGService,
     chunk_to_schema,
     finalize_answer,
+    normalize_citation_markup,
 )
 from app.utils.text import truncate
 from app.utils.tokens import estimate_tokens
@@ -409,8 +410,9 @@ def stream_chat(
                     if event.usage is not None:
                         usage = event.usage
                     if event.delta:
-                        answer_parts.append(event.delta)
-                        yield _sse("token", {"token": event.delta})
+                        delta = normalize_citation_markup(event.delta)
+                        answer_parts.append(delta)
+                        yield _sse("token", {"token": delta})
             except NexusError as exc:
                 error_message = exc.message
             except Exception as exc:  # never expose internals to the browser

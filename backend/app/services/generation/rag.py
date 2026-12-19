@@ -18,7 +18,14 @@ from app.utils.text import truncate
 
 logger = get_logger(__name__)
 
-_CITATION_RE = re.compile(r"\[Source\s+(\d+)(?:\s*[,;:][^\]]*)?\]", re.IGNORECASE)
+_CITATION_RE = re.compile(r"[\[【［]\s*Source\s+(\d+)(?:\s*[,;:][^\]】］]*)?\s*[\]】］]", re.IGNORECASE)
+
+
+def normalize_citation_markup(text: str) -> str:
+    """Convert full-width bracket citations (e.g. 【Source 1】) to the canonical ASCII form."""
+    if not text:
+        return text or ""
+    return text.replace("【", "[").replace("】", "]").replace("［", "[").replace("］", "]")
 
 
 @dataclass
@@ -63,6 +70,7 @@ def extract_cited_indexes(answer: str) -> list[int]:
 
 def finalize_answer(answer: str, bundle: ContextBundle) -> tuple[list[Citation], bool]:
     """Build citations only for source indexes the model actually cited."""
+    answer = normalize_citation_markup(answer)
     if not bundle.sources or is_insufficient(answer) or not answer.strip():
         return [], False
     by_index = {source.index: source for source in bundle.sources}
@@ -174,9 +182,10 @@ class RAGService:
             temperature=self.settings.LLM_TEMPERATURE if temperature is None else temperature,
             max_tokens=self.settings.LLM_MAX_TOKENS,
         )
-        citations, supported = finalize_answer(result.content, prepared.bundle)
+        answer_text = normalize_citation_markup(result.content).strip()
+        citations, supported = finalize_answer(answer_text, prepared.bundle)
         return RAGAnswer(
-            answer=result.content.strip(),
+            answer=answer_text,
             supported=supported,
             citations=citations,
             sources=sources,
@@ -204,4 +213,5 @@ __all__ = [
     "extract_cited_indexes",
     "finalize_answer",
     "is_insufficient",
+    "normalize_citation_markup",
 ]

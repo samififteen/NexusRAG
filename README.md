@@ -128,7 +128,7 @@ flowchart LR
 | Frontend | Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 3, shadcn-style Radix UI primitives, Lucide icons, Recharts, Framer Motion, Sonner, react-markdown + remark-gfm + rehype-highlight |
 | Backend | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 (sync), Alembic, PyJWT, bcrypt, httpx |
 | Data | PostgreSQL (production) / SQLite (local + tests), Redis (optional cache/rate limit), ChromaDB 1.x persistent client, BM25 (`rank-bm25`) |
-| ML / AI | Sentence Transformers (`BAAI/bge-small-en-v1.5` by default), optional cross-encoder reranker, Groq (`llama-3.3-70b-versatile` by default) |
+| ML / AI | Sentence Transformers (`BAAI/bge-small-en-v1.5` by default), optional cross-encoder reranker, Groq (`openai/gpt-oss-120b` by default) |
 | Extraction | PyMuPDF (PDF), python-docx (DOCX), python-pptx (PPTX), pandas (CSV), built-in text parsing (TXT/MD) |
 | Jobs | Celery 5 + Redis broker (optional; FastAPI BackgroundTasks by default in development) |
 | Infrastructure | Docker multi-stage images, Docker Compose, GitHub Actions CI |
@@ -314,7 +314,7 @@ Copy `.env.example` and adjust as needed. Backend settings are loaded from the r
 | `CONTEXT_MAX_TOKENS` / `CONTEXT_MAX_CHUNKS` | `3200` / `8` | Context packing limits for generation. |
 | `LLM_PROVIDER` | `groq` | Generation provider (`groq`). |
 | `GROQ_API_KEY` | empty | **Required** for chat and LLM-judge evaluation. Never exposed to the frontend. |
-| `GROQ_MODEL` | `llama-3.3-70b-versatile` | Groq chat model. |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Groq chat model. |
 | `JUDGE_MODEL` | empty | Optional separate judge model; defaults to `GROQ_MODEL`. |
 | `REDIS_ENABLED` / `REDIS_URL` | `false` / `redis://localhost:6379/0` | Optional cache/rate-limit backend. |
 | `CELERY_ENABLED` | `false` | Use Celery instead of FastAPI BackgroundTasks for ingestion/evaluation. |
@@ -509,18 +509,41 @@ alembic revision --autogenerate -m "describe change"   # after changing models
 
 ## Screenshots
 
-> Add screenshots here after running the app locally. Suggested captures:
->
-> | Screen | Suggested file |
-> | --- | --- |
-> | Login / landing | `docs/screenshots/login.png` |
-> | Dashboard overview | `docs/screenshots/dashboard.png` |
-> | Knowledge bases grid | `docs/screenshots/knowledge-bases.png` |
-> | Documents and upload panel | `docs/screenshots/documents.png` |
-> | Streaming chat with citations and retrieval details | `docs/screenshots/chat.png` |
-> | Semantic search results | `docs/screenshots/search.png` |
-> | Analytics charts | `docs/screenshots/analytics.png` |
-> | Evaluation runs and comparison | `docs/screenshots/evaluation.png` |
+All screenshots below are from the running app with the light theme and seeded demo data.
+
+### Sign in
+
+![NexusRAG sign-in page](docs/screenshots/login.png)
+
+### Dashboard overview
+
+![NexusRAG dashboard overview](docs/screenshots/dashboard.png)
+
+### Knowledge bases
+
+![Knowledge bases grid with document, chunk and size counts](docs/screenshots/knowledge-bases.png)
+
+### Documents
+
+![Documents list with ingestion status, size, chunks and upload controls](docs/screenshots/documents.png)
+
+### Grounded chat with citations
+
+![Grounded chat with inline citations, source cards and retrieval details](docs/screenshots/chat.png)
+
+### Semantic search
+
+![Semantic search results with scores and source inspection](docs/screenshots/search.png)
+
+### Analytics
+
+![Analytics dashboard with query, latency, token and ingestion charts](docs/screenshots/analytics.png)
+
+### Evaluation
+
+![Evaluation dataset and test cases](docs/screenshots/evaluation.png)
+
+![Completed evaluation run with measured and LLM-judge metrics](docs/screenshots/evaluation-runs.png)
 
 ---
 

@@ -39,7 +39,7 @@ The Next.js frontend runs on Vercel. The FastAPI backend runs as a Docker web se
 
 - The free Render service sleeps after 15 minutes without traffic. The first request after sleep can take 30–60 seconds.
 - The free backend has no persistent disk. SQLite data, uploaded files, and vector indexes reset when the container restarts or redeploys.
-- Chat, streaming answers, and LLM-judge evaluation need `GROQ_API_KEY` in the Render environment. The live backend has no key yet, so those routes return a clear `503 llm_not_configured` error.
+- Chat, streaming answers, and LLM-judge evaluation are enabled on the live backend with `GROQ_API_KEY` and `GROQ_MODEL=openai/gpt-oss-120b`. Add both values in the Render environment for your own deployment.
 - The live backend sets `EMBEDDING_PROVIDER=fastembed` (ONNX) to fit the 512 MB free instance. The first ingestion or search downloads the embedding model, so it can be slow on the first request. Local development uses Sentence Transformers by default.
 
 ---
